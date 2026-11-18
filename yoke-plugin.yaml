@@ -1,0 +1,9 @@
+plugin: 1
+id: com.yoke.processes
+language: rust
+program: processes
+manifest: plugin/com.yoke.processes.yaml
+build:
+  in: plugin/
+  run: cargo build --release --target "$YOKE_RUST_TARGET" && cp "target/$YOKE_RUST_TARGET/release/processes" "$YOKE_OUT/processes"
+architectures: [x86_64, aarch64]

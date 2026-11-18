@@ -1,0 +1,16 @@
+model: 1
+id: com.yoke.processes-try
+version: 0.1.0
+arch: x86_64
+core: ">=0.15.0"
+units:
+  processes:
+    kind: plugin
+    plugin: com.yoke.processes
+    exec: components/plugins/processes
+    args: ["--interval-ms", "1000", "--top", "15", "--protect", "sshd", "--protect", "systemd*"]
+    digest: sha256:914c00b6067fd83ee18fe2cdd80d76eca235f7096a731a3f9baca56df90bd310
+channels:
+  panel:
+    transport: local
+    clients: single

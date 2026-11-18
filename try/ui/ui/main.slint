@@ -1,0 +1,189 @@
+import { Button, ListView, Palette } from "std-widgets.slint";
+
+export struct ProcRow {
+    pid:      int,
+    // With the pid, the start names the process: a command carries both.
+    start:    string,
+    name:     string,
+    user:     string,
+    cpu:      string,
+    memory:   string,
+    state:    string,
+    nice:     int,
+    // The share of the busiest's figure, for the bar.
+    share:    float,
+}
+
+component Info inherits Text {
+    color: Palette.foreground.transparentize(0.45);
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+component Figure inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 2px;
+    Info { text: root.label; }
+    Text { text: root.value; font-size: 16px; font-weight: 700; }
+}
+
+export component MainWindow inherits Window {
+    title: "Processes";
+    preferred-width: 900px;
+    preferred-height: 640px;
+
+    in property <string> attached_to;
+    in-out property <string> message: "Starting...";
+
+    in property <string> cpu;
+    in property <string> load;
+    in property <string> memory;
+    in property <string> tasks;
+    in property <string> sequence;
+
+    in-out property <bool> by_memory: false;
+    in property <[ProcRow]> rows;
+
+    in-out property <int> selected: -1;
+    in property <string> selected_title;
+    in property <string> selected_detail;
+    in property <bool> selected_acts;
+
+    in property <[string]> events;
+
+    callback sort_changed(bool);
+    callback select(int, string);
+    callback signal(string);
+    callback renice(int);
+    callback clear_events();
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: root.message; font-weight: 700; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            Info { text: root.attached_to; }
+        }
+
+        // The host as a whole, at the latest reading.
+        Rectangle {
+            vertical-stretch: 0;
+            border-radius: 6px;
+            background: Palette.alternate-background;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 28px;
+                Figure { label: "CPU"; value: root.cpu; }
+                Figure { label: "Load"; value: root.load; }
+                Figure { label: "Memory"; value: root.memory; }
+                Figure { label: "Tasks"; value: root.tasks; }
+                Rectangle { horizontal-stretch: 1; }
+                Info { text: root.sequence; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Top"; font-weight: 600; vertical-alignment: center; }
+            Button { text: "by CPU"; primary: !root.by_memory; clicked => { root.by_memory = false; root.sort_changed(false); } }
+            Button { text: "by memory"; primary: root.by_memory; clicked => { root.by_memory = true; root.sort_changed(true); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        HorizontalLayout {
+            padding-left: 8px; padding-right: 8px; spacing: 12px;
+            Info { text: "PID"; width: 70px; }
+            Info { text: "Name"; horizontal-stretch: 1; }
+            Info { text: "User"; width: 90px; }
+            Info { text: root.by_memory ? "Memory" : "CPU % of a core"; width: 160px; }
+            Info { text: root.by_memory ? "CPU %" : "Memory"; width: 80px; horizontal-alignment: right; }
+            Info { text: "S"; width: 20px; }
+            Info { text: "Nice"; width: 40px; horizontal-alignment: right; }
+        }
+        ListView {
+            vertical-stretch: 1;
+            for r[i] in root.rows : Rectangle {
+                height: 30px;
+                border-radius: 4px;
+                background: root.selected == r.pid ? Palette.selection-background.transparentize(0.6)
+                    : touch.has-hover ? Palette.alternate-background : transparent;
+                touch := TouchArea { clicked => { root.selected = r.pid; root.select(r.pid, r.start); } }
+                HorizontalLayout {
+                    padding-left: 8px; padding-right: 8px; spacing: 12px;
+                    Text { text: r.pid; width: 70px; vertical-alignment: center; font-family: "monospace"; }
+                    Text { text: r.name; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                    Info { text: r.user; width: 90px; overflow: elide; }
+                    HorizontalLayout {
+                        width: 160px;
+                        spacing: 6px;
+                        Rectangle {
+                            y: (parent.height - 10px) / 2;
+                            height: 10px;
+                            width: 100px;
+                            border-radius: 5px;
+                            background: Palette.border;
+                            Rectangle {
+                                x: 0;
+                                width: parent.width * clamp(r.share, 0, 1);
+                                border-radius: 5px;
+                                background: Palette.accent-background;
+                            }
+                        }
+                        Text { text: root.by_memory ? r.memory : r.cpu; vertical-alignment: center; horizontal-alignment: right; }
+                    }
+                    Info { text: root.by_memory ? r.cpu : r.memory; width: 80px; horizontal-alignment: right; }
+                    Info { text: r.state; width: 20px; }
+                    Info { text: r.nice; width: 40px; horizontal-alignment: right; }
+                }
+            }
+        }
+
+        // The process selected, and what a command may do to it.
+        Rectangle {
+            vertical-stretch: 0;
+            border-radius: 6px;
+            background: Palette.alternate-background;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text { text: root.selected < 0 ? "Select a process" : root.selected_title; font-weight: 600; }
+                Info { text: root.selected_detail; wrap: word-wrap; }
+                if root.selected >= 0 : HorizontalLayout {
+                    spacing: 6px;
+                    for s in ["TERM", "KILL", "STOP", "CONT", "HUP"] : Button {
+                        text: s;
+                        enabled: root.selected_acts;
+                        clicked => { root.signal(s); }
+                    }
+                    Rectangle { width: 16px; }
+                    Button { text: "nice +5"; enabled: root.selected_acts; clicked => { root.renice(5); } }
+                    Button { text: "nice 0"; enabled: root.selected_acts; clicked => { root.renice(0); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+
+        Text { text: "Events"; font-weight: 600; }
+        HorizontalLayout {
+            spacing: 8px;
+            ListView {
+                height: 110px;
+                horizontal-stretch: 1;
+                for line in root.events : Text {
+                    text: line;
+                    font-family: "monospace";
+                    font-size: 12px;
+                    height: 18px;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                Button { text: "Clear"; clicked => { root.clear_events(); } }
+            }
+        }
+    }
+}

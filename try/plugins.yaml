@@ -1,0 +1,8 @@
+plugins:
+  - id: com.yoke.processes
+    unit: processes
+    source: ..
+    tag: null
+    arch: x86_64
+    digest: sha256:e03fb83969c9693e911e04740b1cf5759758154b7776cdae4c4d2de8abab129c
+    taken: 2026-11-17T22:17:12Z

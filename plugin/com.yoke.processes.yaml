@@ -1,0 +1,45 @@
+manifest: 1
+id: com.yoke.processes
+protocol: 1
+streams:
+  - id: processes.top
+    tolerates_loss: true
+commands:
+  - id: processes.signal
+  - id: processes.renice
+queries:
+  - id: processes.list
+  - id: processes.top
+  - id: processes.details
+  - id: processes.permissions
+occurrences:
+  - id: processes.cpu.hog
+  - id: processes.memory.hog
+capabilities:
+  - name: query.processes.list.answer
+    governs:
+      query: processes.list
+  - name: query.processes.top.answer
+    governs:
+      query: processes.top
+  - name: query.processes.details.answer
+    governs:
+      query: processes.details
+  - name: query.processes.permissions.answer
+    governs:
+      query: processes.permissions
+  - name: command.processes.signal.accept
+    governs:
+      command: processes.signal
+  - name: command.processes.renice.accept
+    governs:
+      command: processes.renice
+  - name: stream.processes.top.publish
+    governs:
+      stream: processes.top
+  - name: event.processes.cpu.hog.report
+    governs:
+      occurrence: processes.cpu.hog
+  - name: event.processes.memory.hog.report
+    governs:
+      occurrence: processes.memory.hog
